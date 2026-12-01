@@ -247,24 +247,6 @@ function solve3(g, maxSteps = 3e6) {
   if (gaveUp) return { coloring: null, steps, gaveUp: true };
   return ok ? { coloring: col, steps } : { coloring: null, steps };
 }
-// Brute force: try every assignment of 3 colors to the vertices of g, one by one.
-// The first vertex is fixed to color 0 (renaming the colors gives the rest), so this checks 3^(n-1) colorings.
-function bruteForce3(g) {
-  const ids = g.nodes.map(n => n.id), idx = new Map(ids.map((v, i) => [v, i])), n = ids.length;
-  const ea = Int32Array.from(g.edges.map(e => idx.get(e[0]))), eb = Int32Array.from(g.edges.map(e => idx.get(e[1])));
-  const col = new Int8Array(n); let checked = 0, found = null;
-  for (;;) {
-    checked++;
-    let ok = true;
-    for (let k = 0; k < ea.length; k++) if (col[ea[k]] === col[eb[k]]) { ok = false; break; }
-    if (ok) { found = new Map(ids.map((v, i) => [v, col[i]])); break; }
-    let i = n - 1;                              // next coloring (odometer over vertices 1..n-1)
-    while (i >= 1 && col[i] === 2) col[i--] = 0;
-    if (i < 1) break;
-    col[i]++;
-  }
-  return { coloring: found, checked, total: 3 ** Math.max(0, n - 1) };
-}
 function validColoring(g, col) { return g.edges.every(([a, b]) => col.get(a) !== col.get(b)); }
 function recover(g, red, colOut) {
   const col = new Map();
@@ -345,7 +327,7 @@ function drawingCrossings(g) {
   }
   return c;
 }
-if (typeof module !== 'undefined') module.exports = { EXAMPLES, reduce, solve3, bruteForce3, validColoring, recover, params, encode, buildAdj, rotation, parseInstance, isPlanarEmbedding, drawingCrossings, LIMITS };
+if (typeof module !== 'undefined') module.exports = { EXAMPLES, reduce, solve3, validColoring, recover, params, encode, buildAdj, rotation, parseInstance, isPlanarEmbedding, drawingCrossings, LIMITS };
 </script>
 
 <script>
@@ -427,17 +409,17 @@ $('solve').onclick = () => {
   }
   if (coloring) {
     cur.colOut = coloring; cur.colIn = null;
-    $('verdictOut').innerHTML = `<span style="color:var(--green)">✓ valid 3-coloring found</span> <span style="color:var(--muted)">(${steps} solver steps)</span>`;
+    $('verdictOut').innerHTML = `<span style="color:var(--green)">✓ valid 3-coloring found</span> <span style="color:var(--muted)">(${steps} backtracking steps)</span>`;
     $('verdictIn').textContent = '';
     $('recover').disabled = false;
     setStatus('ok', 'G′ is 3-colorable. In each gadget, all the ports share one color. Press “Recover coloring of G”.');
   } else {
     cur.colOut = null; cur.colIn = null;
-    const t0 = performance.now(), bf = bruteForce3(cur.g), ms = Math.round(performance.now() - t0);
-    $('verdictOut').innerHTML = `<span style="color:var(--red)">✗ no valid 3-coloring exists</span> <span style="color:var(--muted)">(${steps} solver steps)</span>`;
-    $('verdictIn').innerHTML = `<span style="color:var(--red)">✗ no valid 3-coloring</span> <span style="color:var(--muted)">(brute force on G: checked all ${bf.total.toLocaleString()} colorings, found ${bf.coloring ? 'one?!' : 'none'}, ${ms} ms)</span>`;
+    const direct = solve3(cur.g);
+    $('verdictOut').innerHTML = `<span style="color:var(--red)">✗ no valid 3-coloring exists</span> <span style="color:var(--muted)">(${steps} backtracking steps)</span>`;
+    $('verdictIn').innerHTML = `<span style="color:var(--red)">✗ no valid 3-coloring</span> <span style="color:var(--muted)">(same backtracking search run on G: ${direct.coloring ? 'FOUND ONE?!' : 'none found'}, ${direct.steps} steps)</span>`;
     $('recover').disabled = true;
-    setStatus('no', `G′ has no 3-coloring, so G has none either. (If G had one, coloring each gadget with its vertex’s color would give one for G′.) Confirmed by brute force: none of G’s ${bf.total.toLocaleString()} colorings is valid.`);
+    setStatus('no', `G′ has no 3-coloring, so G has none either. (If G had one, coloring each gadget with its vertex’s color would give one for G′.) Confirmed by running the same backtracking search directly on G.`);
   }
   render();
 };
